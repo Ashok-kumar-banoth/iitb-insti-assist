@@ -8,7 +8,7 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 import numpy as np
 
@@ -43,7 +43,7 @@ class IndexingService:
         self.metadata_store = metadata_store or MetadataStore(metadata_path=self.raw_dir.parent / "metadata.json")
         self.chunk_pipeline = chunk_pipeline or ChunkPipeline()
         self.embedding_pipeline = embedding_pipeline or EmbeddingPipeline()
-        self._index_lock = threading.Lock()
+        self._index_lock = threading.RLock()
         self._load_index()
 
     def _load_index(self) -> None:

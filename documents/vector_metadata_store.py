@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from threading import Lock
+from threading import RLock
 from typing import Dict, List, Optional, Any
 
 
@@ -17,7 +17,7 @@ class VectorMetadataStore:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._lock = Lock()
+        self._lock = RLock()
         self._map: Dict[str, Dict[str, Any]] = {}
         self._load()
 

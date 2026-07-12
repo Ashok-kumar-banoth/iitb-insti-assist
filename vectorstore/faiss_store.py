@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import faiss
 import numpy as np
 
 from documents.id_manager import IDManager
 from documents.vector_metadata_store import VectorMetadataStore
-
 from utils.logging_utils import setup_logging
 
 logger = setup_logging("vectorstore.log")
@@ -20,122 +18,321 @@ logger = setup_logging("vectorstore.log")
 class FAISSStore:
     """Manage a local FAISS index and synchronized metadata mapping."""
 
-    def __init__(self, index_path: str | Path, metadata_path: Optional[str | Path] = None) -> None:
+    def __init__(
+        self,
+        index_path: str | Path,
+        metadata_path: Optional[str | Path] = None
+    ) -> None:
+
         self.index_path = Path(index_path)
-        self.vector_metadata_path = Path(metadata_path) if metadata_path is not None else self.index_path.with_suffix(".vectors.json")
+
+        self.vector_metadata_path = (
+            Path(metadata_path)
+            if metadata_path is not None
+            else self.index_path.with_suffix(".vectors.json")
+        )
+
         # ID manager path stored alongside vector metadata
         self.id_store_path = self.vector_metadata_path.with_suffix(".ids.json")
+
         self.index: Optional[faiss.Index] = None
-        # vector-level metadata mapping vector_id -> metadata dict
-        self.vector_metadata = VectorMetadataStore(self.vector_metadata_path)
-        self.id_manager = IDManager(self.id_store_path)
+
+        # vector_id -> metadata mapping
+        self.vector_metadata = VectorMetadataStore(
+            self.vector_metadata_path
+        )
+
+        self.id_manager = IDManager(
+            self.id_store_path
+        )
 
     def create_index(self, embedding_dim: int) -> faiss.Index:
-        """Create a new FAISS index for the provided embedding dimension and wrap with ID map."""
+        """
+        Create a FAISS index with persistent IDs.
+        """
+
         base = faiss.IndexFlatL2(embedding_dim)
-        # prefer IndexIDMap2 when available for better removal performance
+
         try:
-            idx = faiss.IndexIDMap2(base)
+            self.index = faiss.IndexIDMap2(base)
         except Exception:
-            idx = faiss.IndexIDMap(base)
-        self.index = idx
-        logger.info("Created FAISS index with dimension %s (ID-mapped).", embedding_dim)
+            self.index = faiss.IndexIDMap(base)
+
+        logger.info(
+            "Created FAISS index with dimension %s (ID-mapped).",
+            embedding_dim
+        )
+
         return self.index
 
-    def add_embeddings(self, embeddings: np.ndarray, metadata: List[Dict[str, Any]]) -> List[int]:
-        """Add embeddings and synchronized per-vector metadata. Returns allocated vector IDs.
 
-        This method allocates persistent integer IDs via the IDManager and uses
-        FAISS add_with_ids to ensure stable identifiers.
+    def add_embeddings(
+        self,
+        embeddings: np.ndarray,
+        metadata: List[Dict[str, Any]]
+    ) -> List[int]:
+
         """
+        Add embeddings with persistent vector IDs.
+        """
+
         if embeddings.ndim != 2:
-            raise ValueError("Embeddings must be a 2D array.")
+            raise ValueError(
+                "Embeddings must be a 2D array."
+            )
+
         if embeddings.shape[0] != len(metadata):
-            raise ValueError("Embedding count must match metadata count.")
+            raise ValueError(
+                "Embedding count must match metadata count."
+            )
+
 
         if self.index is None:
-            self.create_index(embeddings.shape[1])
+            self.create_index(
+                embeddings.shape[1]
+            )
+
 
         count = embeddings.shape[0]
-        ids = self.id_manager.allocate_ids(count)
-        ids_arr = np.array(ids, dtype="int64")
-        self.index.add_with_ids(embeddings.astype(np.float32), ids_arr)
 
-        # persist mapping
+        ids = self.id_manager.allocate_ids(count)
+
+        ids_array = np.array(
+            ids,
+            dtype="int64"
+        )
+
+
+        self.index.add_with_ids(
+            embeddings.astype("float32"),
+            ids_array
+        )
+
+
         entries = {}
-        for vid, meta in zip(ids, metadata):
-            m = dict(meta)
-            m["vector_id"] = int(vid)
-            entries[int(vid)] = m
-        self.vector_metadata.add_entries(entries)
-        logger.info("Added %s vectors to FAISS index with IDs %s.", count, ids[:3])
+
+        for vector_id, meta in zip(ids, metadata):
+
+            item = dict(meta)
+
+            item["vector_id"] = int(vector_id)
+
+            entries[int(vector_id)] = item
+
+
+        self.vector_metadata.add_entries(
+            entries
+        )
+
+
+        logger.info(
+            "Added %s vectors to FAISS index with IDs %s.",
+            count,
+            ids[:3]
+        )
+
         return ids
 
-    def save(self) -> None:
-        """Save the FAISS index to disk; vector metadata is saved by its store."""
-        if self.index is None:
-            raise ValueError("No FAISS index available to save.")
 
-        self.index_path.parent.mkdir(parents=True, exist_ok=True)
-        faiss.write_index(self.index, str(self.index_path))
-        # vector metadata store persists on mutations
-        logger.info("Saved FAISS index to %s", self.index_path)
-        logger.info("Vector metadata persisted to %s", self.vector_metadata.path)
+
+    def save(self) -> None:
+        """
+        Persist FAISS index.
+        """
+
+        if self.index is None:
+            raise ValueError(
+                "No FAISS index available to save."
+            )
+
+
+        self.index_path.parent.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+
+        faiss.write_index(
+            self.index,
+            str(self.index_path)
+        )
+
+
+        logger.info(
+            "Saved FAISS index to %s",
+            self.index_path
+        )
+
+
+        logger.info(
+            "Vector metadata persisted to %s",
+            self.vector_metadata.path
+        )
+
+
 
     def load(self) -> None:
-        """Load the FAISS index and vector metadata from disk."""
-        # vector metadata loaded via store initialization
-        # ensure ID manager loads its persisted file
-        if not self.id_store_path.exists():
-            # ID manager will create a default file on first allocation
-            pass
+        """
+        Load FAISS index.
+        """
 
         if not self.index_path.exists():
+
             self.index = None
-            logger.warning("FAISS index file missing; vector metadata loaded without index.")
+
+            logger.warning(
+                "FAISS index file missing; vector metadata loaded without index."
+            )
+
             return
 
-        self.index = faiss.read_index(str(self.index_path))
-        logger.info("Loaded FAISS index from %s", self.index_path)
+
+        self.index = faiss.read_index(
+            str(self.index_path)
+        )
+
+
+        logger.info(
+            "Loaded FAISS index from %s",
+            self.index_path
+        )
+
+
 
     def stats(self) -> Dict[str, Any]:
-        """Return basic index statistics."""
+        """
+        Return index statistics.
+        """
+
         if self.index is None:
-            return {"ntotal": 0, "dimension": 0, "metadata_count": len(self.vector_metadata.get_all())}
+
+            return {
+                "ntotal": 0,
+                "dimension": 0,
+                "metadata_count": len(
+                    self.vector_metadata.get_all()
+                )
+            }
+
+
         return {
-            "ntotal": int(self.index.ntotal),
-            "dimension": int(self.index.d),
-            "metadata_count": len(self.vector_metadata.get_all()),
+
+            "ntotal": int(
+                self.index.ntotal
+            ),
+
+            "dimension": int(
+                self.index.d
+            ),
+
+            "metadata_count": len(
+                self.vector_metadata.get_all()
+            )
+
         }
+
+
 
     @property
     def metadata(self) -> List[Dict[str, Any]]:
-        """Backward-compatible list view of vector metadata."""
-        return list(self.vector_metadata.get_all().values())
+        """
+        Backward compatible metadata list.
+        """
 
-    def get_metadata_by_vector_id(self, vector_id: int) -> Optional[Dict[str, Any]]:
-        all_map = self.vector_metadata.get_all()
-        return all_map.get(int(vector_id))
+        return list(
+            self.vector_metadata.get_all().values()
+        )
 
-    def get_vector_ids_for_document(self, document_id: str) -> List[int]:
-        return self.vector_metadata.get_ids_for_document(document_id)
 
-    def remove_ids(self, ids: List[int]) -> None:
+
+    def get_metadata_by_vector_id(
+        self,
+        vector_id: int
+    ) -> Optional[Dict[str, Any]]:
+
+        return self.vector_metadata.get_all().get(
+            int(vector_id)
+        )
+
+
+
+    def get_vector_ids_for_document(
+        self,
+        document_id: str
+    ) -> List[int]:
+
+        return self.vector_metadata.get_ids_for_document(
+            document_id
+        )
+
+
+
+    def remove_ids(
+        self,
+        ids: List[int]
+    ) -> None:
+
+        """
+        Remove vectors by persistent IDs
+        and immediately persist changes.
+        """
+
         if not ids:
             return
+
+
         if self.index is None:
             return
-        ids_arr = np.array(ids, dtype="int64")
+
+
+        ids_array = np.array(
+            ids,
+            dtype="int64"
+        )
+
+
         try:
-            selector = faiss.IDSelectorBatch(ids_arr)
-            self.index.remove_ids(selector)
+
+            selector = faiss.IDSelectorBatch(
+                ids_array
+            )
+
+            self.index.remove_ids(
+                selector
+            )
+
+
         except Exception:
-            # fallback: try passing numpy array directly (older faiss)
+
             try:
-                self.index.remove_ids(ids_arr)
+
+                self.index.remove_ids(
+                    ids_array
+                )
+
             except Exception as exc:
-                logger.error("Failed to remove ids from FAISS index: %s", exc)
+
+                logger.error(
+                    "Failed to remove ids from FAISS index: %s",
+                    exc
+                )
+
                 raise
-        # remove metadata entries
-        self.vector_metadata.remove_ids(ids)
-        logger.info("Removed %s vectors from FAISS index.", len(ids))
+
+
+
+        # Remove metadata mapping
+        self.vector_metadata.remove_ids(
+            ids
+        )
+
+
+        # IMPORTANT:
+        # Persist updated FAISS index after deletion
+        self.save()
+
+
+        logger.info(
+            "Removed %s vectors from FAISS index.",
+            len(ids)
+        )
