@@ -49,6 +49,8 @@ class EmbeddingPipeline:
                 "start_char": chunk.start_char,
                 "end_char": chunk.end_char,
                 **chunk.metadata,
+                "text": chunk.text,  # retrieval and citations require actual passage text
+                "document_id": chunk.document_id,
             }
             metadata_list.append(metadata)
 

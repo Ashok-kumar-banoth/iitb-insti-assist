@@ -53,7 +53,7 @@ class HybridRetriever:
         start_time = time.perf_counter()
         dense_start = time.perf_counter()
         try:
-            dense_results = self.dense_retriever.search(query_embedding, top_k=self.dense_top_k)
+            dense_results = self.dense_retriever.search(query_embedding, top_k=max(top_k or self.final_top_k, self.dense_top_k))
             logger.info("Dense retrieval returned %s results.", len(dense_results))
         except Exception as exc:  # pragma: no cover - defensive path
             logger.warning("Dense retrieval failed: %s", exc)
@@ -61,7 +61,7 @@ class HybridRetriever:
 
         bm25_start = time.perf_counter()
         try:
-            bm25_results = self.bm25_retriever.search(query_text, top_k=self.bm25_top_k)
+            bm25_results = self.bm25_retriever.search(query_text, top_k=max(top_k or self.final_top_k, self.bm25_top_k))
             logger.info("BM25 retrieval returned %s results.", len(bm25_results))
         except Exception as exc:  # pragma: no cover - defensive path
             logger.warning("BM25 retrieval failed: %s", exc)
@@ -69,7 +69,7 @@ class HybridRetriever:
 
         fusion_start = time.perf_counter()
         if not dense_results and not bm25_results:
-            raise RuntimeError("Hybrid retrieval failed to retrieve any results from both dense and BM25 sources.")
+            return []
 
         fused_results = reciprocal_rank_fusion(
             [source for source in [dense_results, bm25_results] if source],

@@ -42,7 +42,7 @@ class Retriever:
         if self.vector_store.index is None:
             raise ValueError("Vector store index has not been initialized.")
 
-        effective_top_k = top_k or self.top_k
+        effective_top_k = self.top_k if top_k is None else top_k
         if effective_top_k <= 0:
             raise ValueError("top_k must be positive.")
 
@@ -77,6 +77,10 @@ class Retriever:
 
             chunk = self._build_chunk_from_metadata(metadata)
             score = float(distances[0][rank - 1])
+            # FAISSStore uses normalized vectors in an L2 index. For unit
+            # vectors, cosine = 1 - squared_distance/2 (higher is better).
+            if getattr(index, "metric_type", None) == 1:
+                score = 1.0 - score / 2.0
             results.append(
                 RetrievalResult(
                     chunk=chunk,

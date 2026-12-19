@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 
 from generation.generator import Generator
+from preprocessing.models import Chunk
+from retrieval.models import RetrievalResult
 from llm.anthropic_client import AnthropicClient
 from llm.base import BaseLLM, LLMResponse
 from llm.factory import LLMFactory
@@ -69,9 +71,23 @@ def test_generator_uses_base_llm_contract() -> None:
     # The legacy keyword remains supported, but accepts the provider-neutral type.
     generator = Generator(gemini_client=llm)
 
-    answer = generator.generate("What is IIT Bombay?", [])
+    answer = generator.generate("What is IIT Bombay?", [RetrievalResult(Chunk("source", "IIT Bombay evidence."), 1.0, 1)])
 
     assert generator.llm is llm
     assert generator.gemini_client is llm
     assert answer.answer == "Provider-neutral answer"
     assert llm.prompts
+
+
+def test_gemini_adapter_uses_client_models_api():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    adapter = GeminiClient(model_name='test-gemini')
+    models = Mock()
+    models.generate_content.return_value = SimpleNamespace(text='answer')
+    models.generate_content_stream.return_value = iter([SimpleNamespace(text='one'), SimpleNamespace(text='two')])
+    adapter._client = SimpleNamespace(models=models)
+    assert adapter._generate_text('question') == 'answer'
+    assert list(adapter._stream_text('question')) == ['one', 'two']
+    models.generate_content.assert_called_once_with(model='test-gemini', contents='question')
+    models.generate_content_stream.assert_called_once_with(model='test-gemini', contents='question')

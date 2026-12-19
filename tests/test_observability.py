@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 
 from generation.generator import Generator
+from preprocessing.models import Chunk
+from retrieval.models import RetrievalResult
 from llm.base import BaseLLM, LLMResponse
 from observability.cost_tracker import CostTracker
 from observability.metrics import MetricsCollector, get_metrics_collector
@@ -79,7 +81,7 @@ def test_generator_records_provider_tokens_and_cost() -> None:
     generator = Generator(gemini_client=_ObservableLLM())
 
     with TraceContext(session_id="session-3"):
-        generator.generate("What is IIT Bombay?", [])
+        generator.generate("What is IIT Bombay?", [RetrievalResult(Chunk("source", "IIT Bombay evidence."), 1.0, 1)])
 
     latest = metrics.latest()
     assert latest["provider_name"] == "openai"

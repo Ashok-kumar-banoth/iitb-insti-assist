@@ -100,7 +100,7 @@ class ExplainabilityBuilder:
         top_sources = sorted(citations, key=lambda citation: (-citation.score, -citation.overlap_count))[:3]
         source_names = [f"{citation.source_name} ({citation.retrieval_method})" for citation in top_sources]
         return (
-            "The answer is grounded in retrieved passages from the top sources listed below. "
+            "The passages below were retrieved as potential evidence; retrieval alone does not establish answer correctness. "
             "Each source is ranked by retrieval relevance and alignment with your query."
         )
 
@@ -110,9 +110,9 @@ class ExplainabilityBuilder:
 
         relevant_sources = [citation for citation in citations if citation.overlap_count > 0]
         if not relevant_sources:
-            return "The retrieved sources contain limited direct query overlap, so the answer relies more on general context."
+            return "The retrieved sources contain limited direct query overlap; verify the response against the cited passages."
 
         return (
             f"{len(relevant_sources)} of the retrieved sources contain direct query term overlap, "
-            f"indicating the response is supported by relevant passages."
+            f"which may be useful evidence but does not verify the generated response."
         )

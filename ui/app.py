@@ -11,6 +11,7 @@ import streamlit as st
 
 from config import (
     EMBEDDING_MODEL_NAME,
+    RETRIEVAL_MODE,
     LLM_PROVIDER,
     LLM_MODEL,
     PROJECT_NAME,
@@ -23,7 +24,7 @@ from generation.generator import Generator
 from llm.factory import LLMFactory
 from rag.explainability import ExplainabilityBuilder
 from retrieval.retrieval_pipeline import RetrievalPipeline
-from retrieval.retriever import Retriever
+from retrieval.snapshot import build_retrievers
 from ui.components import render_assistant_response, render_message_bubble
 from ui.sidebar import render_sidebar
 from ui.styles import inject_styles
@@ -39,11 +40,13 @@ logger = setup_logging("app.log")
 
 
 @st.cache_resource
-def _load_vector_store() -> tuple[FAISSStore, bool, str]:
+def _load_vector_store(revision: tuple) -> tuple[FAISSStore, bool, str]:
     """Load the FAISS index and metadata from disk for startup diagnostics."""
     store = FAISSStore(index_path=VECTORSTORE_INDEX_FILE, metadata_path=VECTORSTORE_METADATA_FILE)
     try:
         store.load()
+        if store.index is None or not store.index.ntotal or store.index.ntotal != len([m for m in store.metadata if m.get("text")]):
+            return store, False, "Searchable data missing or inconsistent. Run python -m app.rebuild_index."
         return store, True, "Vector store loaded successfully."
     except FileNotFoundError as exc:
         return store, False, str(exc)
@@ -51,14 +54,20 @@ def _load_vector_store() -> tuple[FAISSStore, bool, str]:
         return store, False, f"Vector store load failed: {exc}"
 
 
+def _index_revision() -> tuple:
+    """Refresh cached index and lexical snapshot after document changes."""
+    return tuple((path.stat().st_mtime_ns, path.stat().st_size) if path.exists() else (0, 0)
+                 for path in (VECTORSTORE_INDEX_FILE, VECTORSTORE_METADATA_FILE))
+
+
 @st.cache_resource
-def _build_pipeline() -> tuple[RetrievalPipeline, Generator]:
-    """Create reusable backend pipeline objects for the UI."""
-    vector_store, index_available, _ = _load_vector_store()
-    retriever = Retriever(vector_store=vector_store) if index_available else None
-    retrieval_pipeline = RetrievalPipeline(retriever=retriever)
-    generator = Generator()
-    return retrieval_pipeline, generator
+def _build_pipeline(revision: tuple, mode: str) -> tuple[RetrievalPipeline, Generator]:
+    vector_store, index_available, message = _load_vector_store(revision)
+    if not index_available:
+        raise RuntimeError(message)
+    dense, sparse, hybrid = build_retrievers(vector_store)
+    pipeline = RetrievalPipeline(retriever=dense, bm25_retriever=sparse, hybrid_retriever=hybrid, retrieval_mode=mode)
+    return pipeline, Generator()
 
 
 def _initialize_session() -> None:
@@ -94,7 +103,7 @@ def _append_interaction(user_message: str, generated_answer: object, retrieval_r
 
 def _build_startup_info() -> dict[str, Any]:
     """Collect startup readiness signals for index and LLM configuration."""
-    vector_store, index_available, index_message = _load_vector_store()
+    vector_store, index_available, index_message = _load_vector_store(_index_revision())
     try:
         llm = LLMFactory.create()
         llm_available = llm.health_check()
@@ -384,7 +393,7 @@ def main() -> None:
         session_id = st.session_state.session_id
         original_query = prompt_text
 
-        retrieval_pipeline, generator = _build_pipeline()
+        retrieval_pipeline, generator = _build_pipeline(_index_revision(), RETRIEVAL_MODE)
         try:
             with TraceContext(session_id=session_id) as trace:
                 with st.spinner("Retrieving response context..."):
@@ -395,8 +404,8 @@ def main() -> None:
                         retrieval_pipeline,
                     )
 
-                answer_stream = generator.stream(resolved_query, retrieval_results, context=context)
-                generated_answer = _render_streaming_answer(answer_stream)
+                with st.spinner("Verifying source-cited answer..."):
+                    generated_answer = generator.generate(resolved_query, retrieval_results, context=context)
                 _finalize_conversational_turn(
                     manager,
                     session_id,

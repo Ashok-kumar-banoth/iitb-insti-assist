@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from typing import Sequence
+from html import escape
+
+from evaluation.groundedness import cited_passage_indices
 
 import streamlit as st
 
@@ -21,13 +24,15 @@ def render_assistant_response(answer: GeneratedAnswer, retrieval_results: Sequen
     """Render a structured assistant response with answer, sources, and metrics."""
     confidence = _derive_confidence(answer)
     badge_color = _badge_color(confidence)
-    badge_label = _badge_label(confidence)
+    badge_label = "Evidence verified" if answer.grounded else "No verified answer"
 
     with st.container():
         st.markdown(
-            f"<div class='assistant-card'><div class='assistant-header'><span class='assistant-badge' style='background:{badge_color};'>{badge_label}</span></div><div class='assistant-content'>{answer.answer}</div></div>",
+            f"<div class='assistant-card'><div class='assistant-header'><span class='assistant-badge' style='background:{badge_color};'>{badge_label}</span></div></div>",
             unsafe_allow_html=True,
         )
+
+        st.markdown(answer.answer, unsafe_allow_html=False)
 
         if answer.explainability_report is not None:
             st.markdown("<div class='section-header'>Explainability</div>", unsafe_allow_html=True)
@@ -48,8 +53,9 @@ def render_assistant_response(answer: GeneratedAnswer, retrieval_results: Sequen
 
         if retrieval_results:
             st.markdown("<div class='section-header'>Sources</div>", unsafe_allow_html=True)
-            for result in retrieval_results:
-                _render_source_card(result)
+            cited = set(cited_passage_indices(answer.answer)) if answer.grounded else set()
+            for index, result in enumerate(retrieval_results):
+                _render_source_card(result, label=f"P{index + 1}", cited=index in cited)
         else:
             st.warning("No retrieved sources are available for this response.")
 
@@ -57,7 +63,7 @@ def render_assistant_response(answer: GeneratedAnswer, retrieval_results: Sequen
         metrics = {
             "Latency": f"{answer.latency:.1f} ms",
             "Retrieved Chunks": len(retrieval_results),
-            "Grounded": "Yes" if answer.grounded else "No",
+            "Citation integrity": "Passed" if answer.grounded else "Not passed",
             "Embedding Model": "all-MiniLM-L6-v2",
         }
         cols = st.columns(4)
@@ -84,15 +90,15 @@ def _render_explainability_citations(report: ExplainabilityReport) -> None:
     for citation in report.citations[:3]:
         st.markdown(
             "<div class='source-card'>"
-            f"<div class='source-header'>📌 <strong>{citation.source_name}</strong></div>"
-            f"<div class='source-meta'>{citation.retrieval_method} · Score {citation.score:.2f} · Overlap {citation.overlap_count}</div>"
-            f"<div class='source-snippet'>{citation.snippet}</div>"
+            f"<div class='source-header'>📌 <strong>{escape(str(citation.source_name))}</strong></div>"
+            f"<div class='source-meta'>{escape(str(citation.retrieval_method))} · Score {citation.score:.2f} · Overlap {citation.overlap_count}</div>"
+            f"<div class='source-snippet'>{escape(str(citation.snippet))}</div>"
             "</div>",
             unsafe_allow_html=True,
         )
 
 
-def _render_source_card(result: RetrievalResult) -> None:
+def _render_source_card(result: RetrievalResult, label: str = "", cited: bool = False) -> None:
     """Render a source card for a retrieved chunk."""
     chunk = result.chunk
     metadata = getattr(chunk, "metadata", {}) or {}
@@ -103,8 +109,8 @@ def _render_source_card(result: RetrievalResult) -> None:
     with st.container():
         st.markdown(
             "<div class='source-card'>"
-            f"<div class='source-header'>📄 <strong>{source_name}</strong></div>"
-            f"<div class='source-meta'>Page {page_number} · Similarity {similarity}</div>"
+            f"<div class='source-header'>📄 <strong>{escape(str(label))} · {escape(str(source_name))}</strong></div>"
+            f"<div class='source-meta'>Page {escape(str(page_number))} · {'Cited' if cited else 'Retrieved'} · Score {similarity}</div>"
             "</div>",
             unsafe_allow_html=True,
         )

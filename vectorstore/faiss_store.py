@@ -103,8 +103,12 @@ class FAISSStore:
         )
 
 
+        vectors = np.asarray(embeddings, dtype=np.float32).copy()
+        if not np.isfinite(vectors).all() or np.any(np.linalg.norm(vectors, axis=1) == 0):
+            raise ValueError("Embeddings must contain only finite, nonzero vectors.")
+        faiss.normalize_L2(vectors)
         self.index.add_with_ids(
-            embeddings.astype("float32"),
+            vectors,
             ids_array
         )
 

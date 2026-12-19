@@ -51,13 +51,13 @@ class IndexingService:
             self.store.load()
         except FileNotFoundError:
             self.store.index = None
-            self.store.metadata = []
             logger.info("No existing FAISS index found. A new one will be created on first indexing.")
 
     def index_document(self, document_id: str, document_path: str) -> DocumentMetadata:
         with self._index_lock:
             logger.info("Starting indexing for document %s", document_id)
             document = self._load_document_for_index(document_path)
+            document.metadata["document_id"] = document_id
             chunks = self.chunk_pipeline.process_documents([document])
             embeddings, chunk_metadata = self.embedding_pipeline.embed_chunks(chunks)
             if self.store.index is None or self.store.index.ntotal == 0:
@@ -87,6 +87,7 @@ class IndexingService:
                 self.metadata_store.update(
                     document_id,
                     chunks=len(chunks),
+                    pages=self._get_document_pages(document),
                     status="indexed",
                     indexed_at=datetime.utcnow().isoformat(),
                 )
@@ -110,27 +111,34 @@ class IndexingService:
         with self._index_lock:
             logger.info("Reindexing all documents.")
             documents = self.metadata_store.list_documents()
-            self._remove_all_vectors()
             aggregated_chunks: List[Chunk] = []
+            indexed: dict[str, tuple[int, int]] = {}
             for metadata in documents:
                 document_path = str(self.raw_dir / metadata.filename)
                 if not Path(document_path).exists():
                     logger.warning("Skipping missing document file during reindex: %s", document_path)
                     continue
                 document = self._load_document_for_index(document_path)
-                aggregated_chunks.extend(self.chunk_pipeline.process_documents([document]))
+                document.metadata["document_id"] = metadata.document_id
+                chunks = self.chunk_pipeline.process_documents([document])
+                indexed[metadata.document_id] = (len(chunks), self._get_document_pages(document))
+                aggregated_chunks.extend(chunks)
 
             if aggregated_chunks:
                 embeddings, chunk_metadata = self.embedding_pipeline.embed_chunks(aggregated_chunks)
+                self._remove_all_vectors()
                 self.store.create_index(embeddings.shape[1])
                 self.store.add_embeddings(embeddings, chunk_metadata)
                 self.store.save()
 
+            if not aggregated_chunks:
+                self._remove_all_vectors()
             for metadata in documents:
+                stats = indexed.get(metadata.document_id)
                 self.metadata_store.update(
-                    metadata.document_id,
-                    status="indexed",
-                    indexed_at=datetime.utcnow().isoformat(),
+                    metadata.document_id, status="indexed" if stats else "missing",
+                    pages=stats[1] if stats else 0, chunks=stats[0] if stats else 0,
+                    indexed_at=datetime.utcnow().isoformat() if stats else None,
                 )
             logger.info("Completed full reindex of %s documents.", len(documents))
             return self.metadata_store.list_documents()
@@ -175,12 +183,14 @@ class IndexingService:
         self.store.remove_ids(ids)
 
     def _remove_all_vectors(self) -> None:
+        ids = list(self.store.vector_metadata.get_all())
+        if ids and self.store.index is not None:
+            self.store.remove_ids(ids)
+        elif ids:
+            self.store.vector_metadata.remove_ids(ids)
         self.store.index = None
-        self.store.metadata = []
         if self.index_path.exists():
             self.index_path.unlink()
-        if self.metadata_path.exists():
-            self.metadata_path.unlink()
 
     def _load_document_for_index(self, document_path: str):
         from ingestion.pdf_loader import PDFLoader

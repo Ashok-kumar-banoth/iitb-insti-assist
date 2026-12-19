@@ -25,7 +25,7 @@ class PDFLoader(BaseLoader):
             raise ValueError(f"Unsupported file type for PDF loader: {path.suffix}")
 
         try:
-            text, total_pages = self._extract_with_pdfplumber(path)
+            pages = self._extract_with_pdfplumber(path)
         except Exception as pdfplumber_error:  # pragma: no cover - defensive fallback
             self.logger.warning(
                 "pdfplumber failed for %s: %s. Falling back to pypdf.",
@@ -33,15 +33,17 @@ class PDFLoader(BaseLoader):
                 pdfplumber_error,
             )
             try:
-                text, total_pages = self._extract_with_pypdf(path)
+                pages = self._extract_with_pypdf(path)
             except Exception as pypdf_error:
                 self.logger.error("Failed to load PDF %s: %s", self.source, pypdf_error)
                 raise RuntimeError(f"Unable to read PDF document: {self.source}") from pypdf_error
 
+        text = "\n\n".join(page for page in pages if page.strip())
+        total_pages = len(pages)
         self._metadata = {
             "filename": path.name,
             "document_name": path.stem,
-            "page_number": 1,
+            "page_texts": pages,
             "total_pages": total_pages,
         }
 
@@ -66,26 +68,13 @@ class PDFLoader(BaseLoader):
         """Return the metadata collected for the last load operation."""
         return self._metadata
 
-    def _extract_with_pdfplumber(self, path: Path) -> Tuple[str, int]:
+    def _extract_with_pdfplumber(self, path: Path) -> list[str]:
         import pdfplumber
 
         with pdfplumber.open(str(path)) as pdf:
-            text_parts: list[str] = []
-            for page in pdf.pages:
-                extracted_text = page.extract_text() or ""
-                if extracted_text.strip():
-                    text_parts.append(extracted_text.strip())
-            text = "\n\n".join(text_parts).strip()
-            return text, len(pdf.pages)
+            return [(page.extract_text() or "").strip() for page in pdf.pages]
 
-    def _extract_with_pypdf(self, path: Path) -> Tuple[str, int]:
+    def _extract_with_pypdf(self, path: Path) -> list[str]:
         from pypdf import PdfReader
 
-        reader = PdfReader(str(path))
-        text_parts: list[str] = []
-        for page in reader.pages:
-            extracted_text = page.extract_text() or ""
-            if extracted_text.strip():
-                text_parts.append(extracted_text.strip())
-        text = "\n\n".join(text_parts).strip()
-        return text, len(reader.pages)
+        return [(page.extract_text() or "").strip() for page in PdfReader(str(path)).pages]

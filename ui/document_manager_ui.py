@@ -6,7 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from config import VECTORSTORE_DIR
+from config import VECTORSTORE_INDEX_FILE, VECTORSTORE_METADATA_FILE
 from documents.document_manager import DocumentManager
 from utils.logging_utils import setup_logging
 
@@ -16,8 +16,8 @@ logger = setup_logging("ui_documents.log")
 @st.cache_resource
 def _build_doc_manager() -> DocumentManager:
     raw_dir = Path("data") / "raw"
-    index_path = Path(VECTORSTORE_DIR) / "faiss.index"
-    metadata_path = Path(VECTORSTORE_DIR) / "faiss.json"
+    index_path = VECTORSTORE_INDEX_FILE
+    metadata_path = VECTORSTORE_METADATA_FILE
 
     manager = DocumentManager(
         raw_dir=raw_dir,

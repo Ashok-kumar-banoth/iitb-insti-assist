@@ -37,7 +37,7 @@ def render_sidebar() -> None:
         st.metric("Current Provider", health.get("provider_name") or st.session_state.get("llm_provider", LLM_PROVIDER))
         st.metric("Average Latency", f"{health['average_latency']:.1f} ms")
         st.metric("Last Retrieval Score", f"{health['last_retrieval_score']:.3f}")
-        st.metric("Last Confidence Score", f"{health['last_confidence_score']:.3f}")
+        st.metric("Last Citation Integrity", f"{health['last_confidence_score']:.3f}")
         st.metric("Requests Processed", health["requests_processed"])
 
         st.markdown("<hr />", unsafe_allow_html=True)

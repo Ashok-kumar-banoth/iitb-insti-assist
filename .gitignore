@@ -40,3 +40,10 @@ logs/*.jsonl
 # Build artifacts
 dist/
 build/
+
+# Never commit local documents, generated indexes or credentials
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/Academic_Calendar_2026-27_FINAL.pdf
+data/vectorstore/*
+!data/vectorstore/.gitkeep

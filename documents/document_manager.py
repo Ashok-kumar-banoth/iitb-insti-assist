@@ -24,7 +24,7 @@ class DocumentManager:
         metadata_path: str | Path,
     ) -> None:
         self.raw_dir = Path(raw_dir)
-        self.metadata_store = MetadataStore(metadata_path)
+        self.metadata_store = MetadataStore(Path(metadata_path).with_name("documents.json"))
         self.upload_handler = UploadHandler(raw_dir, self.metadata_store)
         self.indexing_service = IndexingService(raw_dir, index_path, metadata_path, metadata_store=self.metadata_store)
         self._task_lock = threading.Lock()

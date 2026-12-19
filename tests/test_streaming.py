@@ -62,7 +62,7 @@ def test_generator_streams_with_same_prompt_builder() -> None:
     llm = _ChunkingLLM()
     generator = Generator(gemini_client=llm)
 
-    answer_stream = generator.stream("What is IIT Bombay?", [])
+    answer_stream = generator.stream("What is IIT Bombay?", [RetrievalResult(Chunk("test", "IIT Bombay context."), 1.0, 1)])
 
     assert "".join(answer_stream) == "Final response."
     assert answer_stream.final_answer is not None
@@ -177,3 +177,14 @@ def test_streaming_ui_consumes_stream_and_uses_completed_answer(monkeypatch) -> 
     assert fake_streamlit.rendered == "Visible typing"
     assert fake_streamlit.placeholder.cleared is True
     assert answer.answer == "Visible typing"
+
+
+def test_no_retrieval_abstains_without_provider_call():
+    from llm.base import FALLBACK_RESPONSE
+    llm = _ChunkingLLM()
+    generator = Generator(gemini_client=llm)
+    assert generator.generate("Unanswerable?", []).answer == FALLBACK_RESPONSE
+    stream = generator.stream("Unanswerable?", [])
+    assert "".join(stream) == FALLBACK_RESPONSE
+    assert stream.final_answer is not None and not stream.final_answer.grounded
+    assert not llm.prompts
