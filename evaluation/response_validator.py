@@ -7,8 +7,11 @@ from generation.generator import GeneratedAnswer
 from llm.base import FALLBACK_RESPONSE
 from retrieval.models import RetrievalResult
 from observability import get_current_trace, get_metrics_collector, trace_stage
-from .groundedness import GroundednessChecker, cited_passage_indices
+from .groundedness import GroundednessChecker, cited_passage_indices, normalize_answer_format
 from .models import EvaluationResult
+from utils.logging_utils import setup_logging
+
+logger = setup_logging("generation.log")
 
 
 class ResponseValidator:
@@ -20,7 +23,17 @@ class ResponseValidator:
 
     def validate(self, generated_answer: GeneratedAnswer, retrieval_results: Sequence[RetrievalResult]) -> EvaluationResult:
         with trace_stage("evaluation"):
+            # Normalize display wrappers only if the original answer failed.
+            # The same exact citation check still gates every excerpt.
             accepted, errors = self.groundedness_checker.check(generated_answer.answer, retrieval_results)
+            if not accepted and errors and isinstance(generated_answer.answer, str):
+                candidate = normalize_answer_format(generated_answer.answer)
+                if candidate != generated_answer.answer:
+                    accepted, errors = self.groundedness_checker.check(candidate, retrieval_results)
+                    if accepted:
+                        generated_answer.answer = candidate
+            if accepted is False:
+                logger.info("Citation gate: %s", "; ".join(errors) if errors else "model abstained")
             # A binary integrity indicator, deliberately not calibrated confidence.
             integrity = float(accepted)
             generated_answer.grounded = accepted

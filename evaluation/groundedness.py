@@ -9,11 +9,36 @@ from llm.base import FALLBACK_RESPONSE
 from retrieval.models import RetrievalResult
 
 # A local citation refers to the exact position in the prompt, never a model-made ID.
-_LINE = re.compile(r'^\s*-\s+(.+?)\s+\[P([1-9]\d*)\]\s*$')
+_LINE = re.compile(r'^\s*[-*•]\s+(.+?)\s+\[P([1-9]\d*)\]\s*$')
 
 
 def _normalize(text: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", text).split())
+
+
+def normalize_answer_format(answer: str) -> str:
+    """Remove harmless model formatting only; never rewrite factual content."""
+    lines = answer.strip().splitlines()
+    if len(lines) >= 2 and lines[0].strip() in {"```", "```text", "```markdown"} and lines[-1].strip() == "```":
+        lines = lines[1:-1]
+    result = []
+    for line in lines:
+        match = _LINE.fullmatch(line)
+        if not match:
+            result.append(line)
+            continue
+        excerpt, ordinal = match.groups()
+        # Unwrap one or more balanced display wrappers, subject to the exact
+        # text check below. Do not alter punctuation inside the excerpt.
+        for _ in range(2):
+            for left, right in (("**", "**"), ('"', '"'), ("“", "”"), ("`", "`")):
+                if excerpt.startswith(left) and excerpt.endswith(right) and len(excerpt) > len(left) + len(right):
+                    excerpt = excerpt[len(left):-len(right)].strip()
+                    break
+            else:
+                break
+        result.append(f"- {excerpt} [P{ordinal}]")
+    return "\n".join(result).strip()
 
 
 def cited_passage_indices(answer: str) -> list[int]:
