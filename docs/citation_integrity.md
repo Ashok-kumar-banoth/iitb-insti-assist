@@ -2,11 +2,15 @@
 
 ## Answer contract
 
-The model receives numbered passages (`[P1]`, `[P2]`, etc.) with document and PDF page metadata. It selects short, contiguous excerpts as one bullet per citation. Before the application displays or stores the answer, a deterministic gate checks every nonblank line against the exact cited passage, allowing Unicode and whitespace normalization. A missing, malformed, out-of-range, wrong-page or modified excerpt causes the entire answer to abstain. The relevant source cards display the corresponding passage label and page. The stored `used_chunks` list contains the cited passages, not every candidate.
+The model receives numbered passages (`[P1]`, `[P2]`, etc.) with document and PDF page metadata. It selects short, contiguous excerpts as one bullet per citation. Before the application displays or stores the answer, a deterministic gate checks every nonblank line against the exact cited passage, allowing Unicode and whitespace normalization. Balanced display wrappers (such as quotation marks, bold and enclosing code fences) can be stripped and rechecked; no factual words or citations are rewritten. A missing, malformed, out-of-range, wrong-page or modified excerpt causes the entire answer to abstain. The relevant source cards display the corresponding passage label and page. The stored `used_chunks` list contains the cited passages, not every candidate.
 
 This is an **extractive evidence mode** rather than unrestricted generative synthesis. It deliberately prioritizes traceability over fluency. A correct quotation can still be irrelevant, incomplete, selectively quoted or outdated. The gate is not an entailment model, fact checker, calibrated confidence estimator, or proof that the correct answer was found. The legacy confidence field is now a binary integrity indicator (0 = no verified answer, 1 = all excerpts match), not a probability. Raw retrieval scores from different retrieval methods are not compared as confidence probabilities.
 
 The chat generates a complete candidate and validates it before rendering, rather than streaming unchecked text. The lower-level streaming API remains available for experimentation, but raw output from it must not be treated as verified. The system prompt treats retrieved text and conversation context as data rather than commands. This is a defense-in-depth design, not a guarantee against prompt injection.
+
+## Table-aware ingestion
+
+Ruled PDF tables retain event/date row associations in the indexed text. Ambiguous table layouts fall back to ordinary page extraction. Merged cells, revision markings and non-ruled tables can still require human verification. Reindex already-uploaded PDFs after upgrading. The benchmarks below use the earlier plain-text extractor and have not been rerun for the new table representation.
 
 ## Production MiniLM retrieval pilot (CPU, reranking disabled)
 
