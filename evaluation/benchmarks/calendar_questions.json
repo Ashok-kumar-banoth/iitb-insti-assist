@@ -1,0 +1,247 @@
+{
+  "document": "Academic_Calendar_2026-27_FINAL.pdf",
+  "label_scope": "PDF page, one-based; manually authored pilot set; not a separate held-out population",
+  "queries": [
+    {
+      "id": "q01",
+      "question": "Is attending TA orientation mandatory?",
+      "relevant_pages": [
+        2
+      ]
+    },
+    {
+      "id": "q02",
+      "question": "When should second half semester course registration be completed?",
+      "relevant_pages": [
+        2
+      ]
+    },
+    {
+      "id": "q03",
+      "question": "Are Saturdays included in examination dates?",
+      "relevant_pages": [
+        2
+      ]
+    },
+    {
+      "id": "q04",
+      "question": "What is the rule for compensatory classes before 5:30 pm?",
+      "relevant_pages": [
+        2
+      ]
+    },
+    {
+      "id": "q05",
+      "question": "When does the autumn semester begin and end?",
+      "relevant_pages": [
+        3
+      ]
+    },
+    {
+      "id": "q06",
+      "question": "When is the last date for new entrants to submit pending eligibility documents in August?",
+      "relevant_pages": [
+        3
+      ]
+    },
+    {
+      "id": "q07",
+      "question": "Autumn pre-registration for minor courses dates?",
+      "relevant_pages": [
+        3
+      ]
+    },
+    {
+      "id": "q08",
+      "question": "What is the last date for autumn late registration with fine?",
+      "relevant_pages": [
+        3
+      ]
+    },
+    {
+      "id": "q09",
+      "question": "When are the autumn mid-semester exam dates?",
+      "relevant_pages": [
+        4
+      ]
+    },
+    {
+      "id": "q10",
+      "question": "When do second-half semester lectures begin in September 2026?",
+      "relevant_pages": [
+        4
+      ]
+    },
+    {
+      "id": "q11",
+      "question": "What is the deadline for dropping second half-semester courses in autumn?",
+      "relevant_pages": [
+        4
+      ]
+    },
+    {
+      "id": "q12",
+      "question": "When are the autumn end-semester examinations?",
+      "relevant_pages": [
+        5
+      ]
+    },
+    {
+      "id": "q13",
+      "question": "When is winter vacation?",
+      "relevant_pages": [
+        5
+      ]
+    },
+    {
+      "id": "q14",
+      "question": "When is autumn SPI/CPI calculated?",
+      "relevant_pages": [
+        5
+      ]
+    },
+    {
+      "id": "q15",
+      "question": "What are the spring lecture start and end dates?",
+      "relevant_pages": [
+        6
+      ]
+    },
+    {
+      "id": "q16",
+      "question": "What is the last date for PG new entrants to submit pending eligibility documents in January?",
+      "relevant_pages": [
+        6
+      ]
+    },
+    {
+      "id": "q17",
+      "question": "When are spring end-semester exams?",
+      "relevant_pages": [
+        7
+      ]
+    },
+    {
+      "id": "q18",
+      "question": "When does spring last instruction end?",
+      "relevant_pages": [
+        6,
+        7
+      ]
+    },
+    {
+      "id": "q19",
+      "question": "When are autumn 2027-28 fees due without fine?",
+      "relevant_pages": [
+        8
+      ]
+    },
+    {
+      "id": "q20",
+      "question": "What are IDDDP conversion dates?",
+      "relevant_pages": [
+        8
+      ]
+    },
+    {
+      "id": "q21",
+      "question": "What are the summer vacation dates?",
+      "relevant_pages": [
+        8
+      ]
+    },
+    {
+      "id": "q22",
+      "question": "When does summer term registration take place?",
+      "relevant_pages": [
+        9
+      ]
+    },
+    {
+      "id": "q23",
+      "question": "When do summer term lectures begin?",
+      "relevant_pages": [
+        9
+      ]
+    },
+    {
+      "id": "q24",
+      "question": "When is summer term final examination?",
+      "relevant_pages": [
+        9
+      ]
+    },
+    {
+      "id": "q25",
+      "question": "When is the summer course adjustment deadline?",
+      "relevant_pages": [
+        9
+      ]
+    },
+    {
+      "id": "q26",
+      "question": "When is the M.Tech stage II project report submission?",
+      "relevant_pages": [
+        10
+      ]
+    },
+    {
+      "id": "q27",
+      "question": "When is the MPP stage I report submission?",
+      "relevant_pages": [
+        11
+      ]
+    },
+    {
+      "id": "q28",
+      "question": "When should the PhD autumn APS / BPS evaluation report be submitted?",
+      "relevant_pages": [
+        11
+      ]
+    },
+    {
+      "id": "q29",
+      "question": "How many days before assessment should a dissertation report be submitted?",
+      "relevant_pages": [
+        12
+      ]
+    },
+    {
+      "id": "q30",
+      "question": "When is National Education Day?",
+      "relevant_pages": [
+        12
+      ]
+    },
+    {
+      "id": "q31",
+      "question": "When is the spring session of the 65th convocation?",
+      "relevant_pages": [
+        2,
+        12
+      ]
+    },
+    {
+      "id": "q32",
+      "question": "When is Teachers' Day?",
+      "relevant_pages": [
+        12
+      ]
+    },
+    {
+      "id": "q33",
+      "question": "What is the current hostel rent?",
+      "relevant_pages": []
+    },
+    {
+      "id": "q34",
+      "question": "What is the price of lunch at the campus canteen?",
+      "relevant_pages": []
+    },
+    {
+      "id": "q35",
+      "question": "What is the password of the institute Wi-Fi?",
+      "relevant_pages": []
+    }
+  ]
+}

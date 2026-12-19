@@ -38,19 +38,32 @@ class ChunkPipeline:
         chunks: List[Chunk] = []
         for document in documents:
             try:
-                cleaned_text = self.cleaner.clean(document.content)
-                logger.info("Document cleaned: %s", document.source)
-
                 document_id = self._build_document_id(document)
-                chunk_objects = self.chunker.build_chunks(
-                    text=cleaned_text,
-                    document_id=document_id,
-                    source=document.source,
-                    document_type=document.document_type,
-                    metadata=self._build_document_metadata(document),
-                )
-                logger.info("Document chunked: %s -> %s chunk(s)", document.source, len(chunk_objects))
-                chunks.extend(chunk_objects)
+                metadata = self._build_document_metadata(document)
+                pages = metadata.pop("page_texts", None)
+                page_inputs = list(enumerate(pages, 1)) if pages is not None else [(metadata.get("page_number"), document.content)]
+                chunk_number = 0
+                for page_number, text in page_inputs:
+                    if not text or not text.strip():
+                        continue
+                    cleaned = self.cleaner.clean(text)
+                    if not cleaned.strip():
+                        continue
+                    page_metadata = dict(metadata)
+                    if page_number is not None:
+                        page_metadata["page_number"] = page_number
+                    page_chunks = self.chunker.build_chunks(
+                        text=cleaned, document_id=document_id, source=document.source,
+                        document_type=document.document_type, metadata=page_metadata,
+                    )
+                    for chunk in page_chunks:
+                        chunk.chunk_id = f"{document_id}_chunk_{chunk_number:04d}"
+                        chunk.chunk_index = chunk_number
+                        chunk.metadata["chunk_index"] = chunk_number
+                        chunks.append(chunk)
+                        chunk_number += 1
+                if not chunk_number:
+                    raise ValueError("Document contains no indexable text")
             except Exception as exc:  # pragma: no cover - defensive path
                 logger.error("Failed to preprocess document %s: %s", document.source, exc)
                 raise RuntimeError(f"Unable to preprocess document: {document.source}") from exc
@@ -59,6 +72,8 @@ class ChunkPipeline:
 
     def _build_document_id(self, document: Document) -> str:
         """Create a deterministic document ID from the source and type."""
+        if document.metadata.get("document_id"):
+            return str(document.metadata["document_id"])
         source_name = document.source.replace("/", "_").replace(".", "_").replace(":", "_")
         return f"{document.document_type}_{source_name}"
 

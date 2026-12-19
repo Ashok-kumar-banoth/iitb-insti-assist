@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Any, List, Optional
+from typing import Any, List, Optional, TYPE_CHECKING
 
 import numpy as np
-from sentence_transformers import SentenceTransformer
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 from tqdm import tqdm
 
 from utils.logging_utils import setup_logging
@@ -33,6 +34,7 @@ class Embedder:
     def load_model(self) -> SentenceTransformer:
         """Load the sentence-transformer model once and cache it."""
         if self._model is None:
+            from sentence_transformers import SentenceTransformer
             logger.info("Loading embedding model: %s", self.model_name)
             self._model = SentenceTransformer(self.model_name)
             self._embedding_dim = self._model.get_sentence_embedding_dimension()

@@ -36,7 +36,7 @@ class BM25Retriever:
     def is_ready(self) -> bool:
         return self._bm25 is not None and bool(self.documents)
 
-    def build(self, chunks: Sequence[Chunk]) -> None:
+    def build(self, chunks: Sequence[Chunk], *, persist: bool = True) -> None:
         """Build a BM25 index from a sequence of chunks."""
         if not chunks:
             raise ValueError("Cannot build BM25 index from an empty chunk list.")
@@ -44,7 +44,8 @@ class BM25Retriever:
         self.documents = [chunk.text for chunk in chunks]
         self.metadata = [self._chunk_to_metadata(chunk) for chunk in chunks]
         self._refresh_model()
-        self.save()
+        if persist:
+            self.save()
 
     def add_chunks(self, chunks: Sequence[Chunk]) -> None:
         """Append new chunks to the BM25 index and refresh the model."""
@@ -92,7 +93,7 @@ class BM25Retriever:
         if not self.is_ready:
             raise RuntimeError("BM25 index is not loaded or initialized.")
 
-        effective_top_k = top_k or self.top_k
+        effective_top_k = self.top_k if top_k is None else top_k
         if effective_top_k <= 0:
             raise ValueError("top_k must be positive.")
 

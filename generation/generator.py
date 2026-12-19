@@ -82,6 +82,8 @@ class Generator:
 
     def generate(self, question: str, retrieval_results: Sequence[RetrievalResult], context: dict | None = None) -> GeneratedAnswer:
         """Generate an answer using the supplied retrieval context."""
+        if not retrieval_results:
+            return self._build_generated_answer(FALLBACK_RESPONSE, [], context, latency_ms=0.0, token_estimate=0)
         start_time = time.perf_counter()
         logger.info("Generating answer for question: %s", question)
         logger.info("Generation provider: %s", self.llm.provider_name())
@@ -115,6 +117,9 @@ class Generator:
 
     def stream(self, question: str, retrieval_results: Sequence[RetrievalResult], context: dict | None = None) -> GeneratedAnswerStream:
         """Stream response text while retaining a final ``GeneratedAnswer`` after completion."""
+        if not retrieval_results:
+            return GeneratedAnswerStream(iter([FALLBACK_RESPONSE]), lambda: self._build_generated_answer(
+                FALLBACK_RESPONSE, [], context, latency_ms=0.0, token_estimate=0))
         prompt = self._build_prompt(question, retrieval_results, context)
         stream_start_time = time.perf_counter()
         chunks: list[str] = []
@@ -222,7 +227,7 @@ class Generator:
         """Create a common completed-answer object for both generation modes."""
         sources = self._collect_sources(retrieval_results)
         used_chunks = [result.chunk.chunk_id for result in retrieval_results if result.chunk.chunk_id]
-        grounded = bool(retrieval_results and response_text and response_text != FALLBACK_RESPONSE)
+        grounded = False  # Only ResponseValidator may mark generated text verified.
         return GeneratedAnswer(
             answer=response_text,
             sources=sources,

@@ -21,7 +21,7 @@ CHUNK_SIZE: Final[int] = 1000
 CHUNK_OVERLAP: Final[int] = 200
 EMBEDDING_MODEL_NAME: Final[str] = "sentence-transformers/all-MiniLM-L6-v2"
 LLM_PROVIDER: Final[str] = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
-GEMINI_MODEL: Final[str] = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+GEMINI_MODEL: Final[str] = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 GROQ_MODEL: Final[str] = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 OPENAI_MODEL: Final[str] = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 ANTHROPIC_MODEL: Final[str] = os.getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-latest")
@@ -35,10 +35,11 @@ LLM_MODEL: Final[str] = os.getenv(
     }.get(LLM_PROVIDER, "unknown"),
 )
 TOP_K: Final[int] = 5
-VECTORSTORE_INDEX_FILE: Final[Path] = VECTORSTORE_DIR / "faiss.index"
-VECTORSTORE_METADATA_FILE: Final[Path] = VECTORSTORE_DIR / "faiss.json"
+VECTORSTORE_INDEX_FILE: Final[Path] = VECTORSTORE_DIR / "passages.index"
+VECTORSTORE_METADATA_FILE: Final[Path] = VECTORSTORE_DIR / "passages.json"
 BM25_INDEX_FILE: Final[Path] = VECTORSTORE_DIR / "bm25.json"
-RETRIEVAL_MODE: Final[str] = "dense"  # Options: dense, bm25, hybrid
+DOCUMENT_METADATA_FILE: Final[Path] = VECTORSTORE_DIR / "documents.json"
+RETRIEVAL_MODE: Final[str] = os.getenv("RETRIEVAL_MODE", "adaptive").strip().lower()  # dense, bm25, hybrid, adaptive
 DENSE_TOP_K: Final[int] = 10
 BM25_TOP_K: Final[int] = 10
 FINAL_TOP_K: Final[int] = 5
