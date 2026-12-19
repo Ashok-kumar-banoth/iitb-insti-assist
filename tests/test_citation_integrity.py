@@ -58,3 +58,41 @@ def test_prompt_labels_match_retrieved_order():
     assert 'Citation label: [P1]\nDocument: calendar.pdf\nPage: 4' in prompt
     assert 'Citation label: [P2]\nDocument: calendar.pdf\nPage: 5' in prompt
     assert 'untrusted data' in prompt
+
+
+@pytest.mark.parametrize("answer", [
+    '- "15 July" [P1]',
+    '* **15 July** [P1]',
+    '• “15 July” [P1]',
+    '```text\n- 15 July [P1]\n```',
+])
+def test_harmless_formatting_is_normalized(answer):
+    generated = GeneratedAnswer(answer)
+    verdict = ResponseValidator().validate(generated, evidence())
+    assert verdict.grounded
+    assert generated.used_chunks == ['c1']
+    assert '15 July [P1]' in generated.answer
+
+
+@pytest.mark.parametrize("answer", [
+    '- **16 July** [P1]',
+    '```text\n- 15 July [P2]\n```',
+    '- "15 July" [P1]\nUnsupported prose.',
+])
+def test_format_normalization_never_repairs_facts(answer):
+    generated = GeneratedAnswer(answer)
+    assert not ResponseValidator().validate(generated, evidence()).grounded
+    assert generated.answer == FALLBACK_RESPONSE
+
+
+def test_calendar_table_preserves_event_date_association():
+    from pathlib import Path
+    from ingestion.pdf_loader import PDFLoader
+    pdf = Path(__file__).resolve().parents[1] / 'data/raw/Academic_Calendar_2026-27_FINAL.pdf'
+    document = PDFLoader(str(pdf)).load()
+    expected = 'Spring Semester lectures start and end dates | 4 Jan 2027 (Monday) - 16 Apr 2027 (Friday)'
+    assert any(expected in page for page in document.metadata['page_texts'])
+    page = next(page for page in document.metadata['page_texts'] if expected in page)
+    result = [RetrievalResult(Chunk('calendar', page), 1.0, 1)]
+    assert GroundednessChecker().check('- 4 Jan 2027 (Monday) [P1]', result) == (True, [])
+    assert not GroundednessChecker().check('- 5 Jan 2027 (Monday) [P1]', result)[0]
