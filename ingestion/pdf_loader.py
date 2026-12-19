@@ -72,7 +72,50 @@ class PDFLoader(BaseLoader):
         import pdfplumber
 
         with pdfplumber.open(str(path)) as pdf:
-            return [(page.extract_text() or "").strip() for page in pdf.pages]
+            return [self._extract_page(page) for page in pdf.pages]
+
+    @staticmethod
+    def _extract_page(page: Any) -> str:
+        """Preserve table row associations, rather than interleaving column text.
+
+        Only use detected, ruled tables. On ambiguous/failed detection, retain
+        the original page text rather than losing content.
+        """
+        raw = (page.extract_text() or "").strip()
+        try:
+            tables = sorted(page.find_tables(), key=lambda table: table.bbox[1])
+            if not tables:
+                return raw
+            parts = []
+            x0, top, x1, bottom = page.bbox
+            cursor = top
+            for table in tables:
+                _, start, _, end = table.bbox
+                if start < cursor or end > bottom or end <= start:
+                    return raw
+                # Only serialize tables spanning the main text area; otherwise
+                # a vertical crop could discard prose beside a narrow table.
+                outside = page.crop((x0, start, x1, end)).filter(
+                    lambda obj: obj.get("object_type") != "char"
+                    or obj["x1"] <= table.bbox[0] or obj["x0"] >= table.bbox[2]
+                )
+                if (outside.extract_text() or "").strip():
+                    return raw
+                rows = [
+                    " | ".join(" ".join(cell.split()) for cell in row if cell and cell.strip())
+                    for row in table.extract()
+                ]
+                if not any(rows):
+                    return raw
+                if start > cursor:
+                    parts.append(page.crop((x0, cursor, x1, start)).extract_text() or "")
+                parts.extend(row for row in rows if row)
+                cursor = end
+            if cursor < bottom:
+                parts.append(page.crop((x0, cursor, x1, bottom)).extract_text() or "")
+            return "\n".join(part.strip() for part in parts if part.strip()) or raw
+        except Exception:
+            return raw
 
     def _extract_with_pypdf(self, path: Path) -> list[str]:
         from pypdf import PdfReader
